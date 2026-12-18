@@ -153,10 +153,10 @@
           <label>
             Foco / Tipo
             <select id="foco">
-              <option value="Cardio (Bike/Elítica)">Cardio (Bike/Elítica)</option>
-              <option value="Braços, peito e costas">Braços, peito e costas</option>
+              <option value="Cardio">Cardio</option>
+              <option value="Braços / Peito / Costas">Braços / Peito / Costas</option>
               <option value="Pernas / Abdómen">Pernas / Abdómen</option>
-              <option value="Mobilidade / Recuperação">Mobilidade / Recuperação</option>
+              <option value="Mobilidade">Mobilidade</option>
               <option value="Outro">Outro</option>
             </select>
           </label>
@@ -164,8 +164,12 @@
 
         <div class="row">
           <label>
-            Duração / Séries
-            <input type="text" id="duracao" placeholder="Ex.: 2x10 min ou 3x12" />
+            Tempo
+            <select id="duracao">
+              <option value="30 min">30 min</option>
+              <option value="45 min">45 min</option>
+              <option value="1 h">1 h</option>
+            </select>
           </label>
           <label>
             Carga (kg)
@@ -186,10 +190,10 @@
       <div class="toolbar">
         <select id="filtroFoco" aria-label="Filtrar por foco">
           <option value="ALL">Todos os treinos</option>
-          <option value="Cardio (Bike/Elítica)">Cardio (Bike/Elítica)</option>
-          <option value="Braços, peito e costas">Braços, peito e costas</option>
+          <option value="Cardio">Cardio</option>
+          <option value="Braços / Peito / Costas">Braços / Peito / Costas</option>
           <option value="Pernas / Abdómen">Pernas / Abdómen</option>
-          <option value="Mobilidade / Recuperação">Mobilidade / Recuperação</option>
+          <option value="Mobilidade">Mobilidade</option>
           <option value="Outro">Outro</option>
         </select>
         <button type="button" id="exportBtn" class="btn-ghost">Exportar JSON</button>
@@ -238,7 +242,7 @@
         const card = document.createElement("article");
         card.className = "item";
 
-        const detalhes = [s.data, s.duracao && `Tempo/Séries: ${s.duracao}`, s.carga && `Carga: ${s.carga}`]
+        const detalhes = [s.data, s.duracao && `Tempo: ${s.duracao}`, s.carga && `Carga: ${s.carga}`]
           .filter(Boolean)
           .join(" · ");
 
@@ -275,7 +279,7 @@
         id: Date.now(),
         data: dataInput.value,
         foco: focoInput.value,
-        duracao: duracaoInput.value.trim(),
+        duracao: duracaoInput.value,
         carga: cargaInput.value.trim(),
         notas: notasInput.value.trim()
       };
@@ -283,7 +287,6 @@
       atuais.unshift(nova);
       guardarSessoes(atuais);
 
-      duracaoInput.value = "";
       cargaInput.value = "";
       notasInput.value = "";
       render();
