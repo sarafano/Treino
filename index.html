@@ -172,10 +172,15 @@
             </select>
           </label>
           <label>
-            Carga (kg)
-            <input type="text" id="carga" placeholder="Ex.: 2kg / banda" />
+            Calorias (kcal)
+            <input type="number" id="calorias" min="0" step="1" inputmode="numeric" placeholder="Ex.: 320" />
           </label>
         </div>
+
+        <label>
+          Média BPM
+          <input type="number" id="bpm" min="30" max="240" step="1" inputmode="numeric" placeholder="Ex.: 138" />
+        </label>
 
         <label>
           Notas (exercícios, sensações, joelho)
@@ -203,12 +208,13 @@
   </main>
 
   <script>
-    const CHAVE = "treino_sessoes_v2";
+    const CHAVE = "treino_sessoes_v3";
     const form = document.getElementById("formTreino");
     const dataInput = document.getElementById("data");
     const focoInput = document.getElementById("foco");
     const duracaoInput = document.getElementById("duracao");
-    const cargaInput = document.getElementById("carga");
+    const caloriasInput = document.getElementById("calorias");
+    const bpmInput = document.getElementById("bpm");
     const notasInput = document.getElementById("notas");
     const filtroInput = document.getElementById("filtroFoco");
     const listaEl = document.getElementById("lista");
@@ -242,7 +248,12 @@
         const card = document.createElement("article");
         card.className = "item";
 
-        const detalhes = [s.data, s.duracao && `Tempo: ${s.duracao}`, s.carga && `Carga: ${s.carga}`]
+        const detalhes = [
+          s.data,
+          s.duracao && `Tempo: ${s.duracao}`,
+          s.calorias && `${s.calorias} kcal`,
+          s.bpm && `Média: ${s.bpm} BPM`
+        ]
           .filter(Boolean)
           .join(" · ");
 
@@ -280,14 +291,16 @@
         data: dataInput.value,
         foco: focoInput.value,
         duracao: duracaoInput.value,
-        carga: cargaInput.value.trim(),
+        calorias: caloriasInput.value.trim(),
+        bpm: bpmInput.value.trim(),
         notas: notasInput.value.trim()
       };
       const atuais = lerSessoes();
       atuais.unshift(nova);
       guardarSessoes(atuais);
 
-      cargaInput.value = "";
+      caloriasInput.value = "";
+      bpmInput.value = "";
       notasInput.value = "";
       render();
     });
