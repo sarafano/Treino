@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="pt">
-  <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#111318" />
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Treino</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#111318" />
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -34,11 +34,6 @@
     li { margin: 8px 0; }
   </style>
 </head>
-  <script>
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js");
-  }
-  </script>
 <body>
   <div class="card">
     <h1>App de Treino</h1>
@@ -73,6 +68,10 @@
     });
 
     carregar();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js");
+    }
   </script>
 </body>
 </html>
