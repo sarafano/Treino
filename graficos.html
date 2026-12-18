@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Treino — Gráficos</title>
+  <meta name="theme-color" content="#111318" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #111318;
+      --card: #1b1f27;
+      --border: #2c3340;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #22c55e;
+      --accent-text: #09130c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .app {
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .sub { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .btn-link {
+      text-decoration: none;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 520px) {
+      .kpis { grid-template-columns: repeat(4, 1fr); }
+    }
+    .kpi {
+      background: #11141a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); }
+    .kpi-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      color: var(--text);
+    }
+    .chart-box {
+      position: relative;
+      height: 250px;
+      width: 100%;
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-align: center;
+      padding: 20px 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="topbar">
+      <div>
+        <h1>Estatísticas e Gráficos</h1>
+        <p class="sub">Baseado nos teus treinos guardados neste dispositivo.</p>
+      </div>
+      <a href="index.html?v=3.2" class="btn-link">← Voltar ao registo</a>
+    </div>
+
+    <section class="kpis" id="kpis">
+      <div class="kpi"><div class="kpi-label">Total de treinos</div><div class="kpi-val" id="kTotal">0</div></div>
+      <div class="kpi"><div class="kpi-label">Calorias totais</div><div class="kpi-val" id="kKcal">0</div></div>
+      <div class="kpi"><div class="kpi-label">Média geral BPM</div><div class="kpi-val" id="kBpm">—</div></div>
+      <div class="kpi"><div class="kpi-label">Tempo total (h)</div><div class="kpi-val" id="kHoras">0</div></div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-periodo="semanal">Semanal</button>
+      <button type="button" class="tab" data-periodo="mensal">Mensal</button>
+      <button type="button" class="tab" data-periodo="anual">Anual</button>
+    </div>
+
+    <div id="conteudoGraficos" class="app" style="margin:0; max-width:none;">
+      <section class="card">
+        <h2 id="titTreinos">Treinos por semana</h2>
+        <div class="chart-box"><canvas id="chartTreinos"></canvas></div>
+      </section>
+
+      <section class="card">
+        <h2 id="titCalorias">Total de calorias (kcal)</h2>
+        <div class="chart-box"><canvas id="chartCalorias"></canvas></div>
+      </section>
+
+      <section class="card">
+        <h2 id="titBpm">Média BPM</h2>
+        <div class="chart-box"><canvas id="chartBpm"></canvas></div>
+      </section>
+
+      <section class="card">
+        <h2>Distribuição por foco</h2>
+        <div class="chart-box"><canvas id="chartFoco"></canvas></div>
+      </section>
+    </div>
+
+    <div id="semDados" class="card empty" hidden>
+      Ainda não existem treinos registados. Volta à página principal e guarda pelo menos uma sessão para ver os gráficos.
+    </div>
+  </main>
+
+  <script>
+    const CHAVE = "treino_sessoes_v3";
+    let periodoAtual = "semanal";
+    let charts = {};
+
+    function lerSessoes() {
+      try {
+        return JSON.parse(localStorage.getItem(CHAVE) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function duracaoParaMinutos(txt) {
+      if (!txt) return 0;
+      const t = txt.toLowerCase();
+      if (t.includes("1 h")) return 60;
+      const m = t.match(/\d+/);
+      return m ? Number(m[0]) : 0;
+    }
+
+    function inicioDaSemana(dataStr) {
+      const [y, m, d] = dataStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const day = dt.getDay();
+      const diff = (day === 0 ? -6 : 1) - day;
+      dt.setDate(dt.getDate() + diff);
+      return dt;
+    }
+
+    function chavePeriodo(dataStr, periodo) {
+      if (!dataStr) return null;
+      if (periodo === "anual") return dataStr.slice(0, 4);
+      if (periodo === "mensal") return dataStr.slice(0, 7);
+      const ini = inicioDaSemana(dataStr);
+      return ini.toISOString().slice(0, 10);
+    }
+
+    function formatarLabel(chave, periodo) {
+      if (periodo === "anual") return chave;
+      if (periodo === "mensal") {
+        const [y, m] = chave.split("-");
+        return `${m}/${y}`;
+      }
+      const [y, m, d] = chave.split("-");
+      return `Sem. ${d}/${m}`;
+    }
+
+    function agrupar(sessoes, periodo) {
+      const mapa = new Map();
+      sessoes.forEach((s) => {
+        const k = chavePeriodo(s.data, periodo);
+        if (!k) return;
+        if (!mapa.has(k)) {
+          mapa.set(k, { treinos: 0, kcal: 0, bpmSoma: 0, bpmCount: 0 });
+        }
+        const g = mapa.get(k);
+        g.treinos += 1;
+        const kc = Number(s.calorias);
+        if (!isNaN(kc) && kc > 0) g.kcal += kc;
+        const bpm = Number(s.bpm);
+        if (!isNaN(bpm) && bpm > 0) {
+          g.bpmSoma += bpm;
+          g.bpmCount += 1;
+        }
+      });
+
+      const ordenado = [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      return {
+        labels: ordenado.map(([k]) => formatarLabel(k, periodo)),
+        treinos: ordenado.map(([, g]) => g.treinos),
+        kcal: ordenado.map(([, g]) => Math.round(g.kcal)),
+        bpm: ordenado.map(([, g]) => (g.bpmCount ? Math.round(g.bpmSoma / g.bpmCount) : null))
+      };
+    }
+
+    function destruirCharts() {
+      Object.values(charts).forEach((c) => c.destroy());
+      charts = {};
+    }
+
+    function baseOptions(eixoYZero = true) {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          x: {
+            ticks: { color: "#9ca3af" },
+            grid: { color: "rgba(255,255,255,0.06)" }
+          },
+          y: {
+            beginAtZero: eixoYZero,
+            ticks: { color: "#9ca3af", precision: 0 },
+            grid: { color: "rgba(255,255,255,0.06)" }
+          }
+        }
+      };
+    }
+
+    function renderKpis(sessoes) {
+      const total = sessoes.length;
+      const kcalTotal = sessoes.reduce((acc, s) => acc + (Number(s.calorias) || 0), 0);
+      const bpms = sessoes.map((s) => Number(s.bpm)).filter((n) => n > 0);
+      const bpmMed = bpms.length ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : null;
+      const minTotal = sessoes.reduce((acc, s) => acc + duracaoParaMinutos(s.duracao), 0);
+
+      document.getElementById("kTotal").textContent = total;
+      document.getElementById("kKcal").textContent = Math.round(kcalTotal).toLocaleString("pt-PT");
+      document.getElementById("kBpm").textContent = bpmMed ? `${bpmMed}` : "—";
+      document.getElementById("kHoras").textContent = (minTotal / 60).toFixed(1).replace(".", ",");
+    }
+
+    function renderGraficos() {
+      const sessoes = lerSessoes();
+      renderKpis(sessoes);
+
+      const bloco = document.getElementById("conteudoGraficos");
+      const vazio = document.getElementById("semDados");
+      if (!sessoes.length) {
+        bloco.hidden = true;
+        vazio.hidden = false;
+        destruirCharts();
+        return;
+      }
+      bloco.hidden = false;
+      vazio.hidden = true;
+
+      const rotulo = periodoAtual === "semanal" ? "por semana" : periodoAtual === "mensal" ? "por mês" : "por ano";
+      document.getElementById("titTreinos").textContent = `Treinos ${rotulo}`;
+      document.getElementById("titCalorias").textContent = `Total de calorias (kcal) ${rotulo}`;
+      document.getElementById("titBpm").textContent = `Média BPM ${rotulo}`;
+
+      const dados = agrupar(sessoes, periodoAtual);
+      destruirCharts();
+
+      charts.treinos = new Chart(document.getElementById("chartTreinos"), {
+        type: "bar",
+        data: {
+          labels: dados.labels,
+          datasets: [{
+            data: dados.treinos,
+            backgroundColor: "#22c55e",
+            borderRadius: 6
+          }]
+        },
+        options: baseOptions(true)
+      });
+
+      charts.calorias = new Chart(document.getElementById("chartCalorias"), {
+        type: "bar",
+        data: {
+          labels: dados.labels,
+          datasets: [{
+            data: dados.kcal,
+            backgroundColor: "#f59e0b",
+            borderRadius: 6
+          }]
+        },
+        options: baseOptions(true)
+      });
+
+      charts.bpm = new Chart(document.getElementById("chartBpm"), {
+        type: "line",
+        data: {
+          labels: dados.labels,
+          datasets: [{
+            data: dados.bpm,
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56, 189, 248, 0.18)",
+            tension: 0.3,
+            fill: true,
+            spanGaps: true,
+            pointRadius: 4
+          }]
+        },
+        options: baseOptions(false)
+      });
+
+      const focos = new Map();
+      sessoes.forEach((s) => {
+        const f = s.foco || "Outro";
+        focos.set(f, (focos.get(f) || 0) + 1);
+      });
+
+      charts.foco = new Chart(document.getElementById("chartFoco"), {
+        type: "doughnut",
+        data: {
+          labels: [...focos.keys()],
+          datasets: [{
+            data: [...focos.values()],
+            backgroundColor: ["#22c55e", "#38bdf8", "#f59e0b", "#a78bfa", "#f472b6"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { color: "#e5e7eb", boxWidth: 12 }
+            }
+          }
+        }
+      });
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        periodoAtual = btn.dataset.periodo;
+        renderGraficos();
+      });
+    });
+
+    renderGraficos();
+  </script>
+</body>
+</html>
