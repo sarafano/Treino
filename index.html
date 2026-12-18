@@ -34,6 +34,11 @@
     li { margin: 8px 0; }
   </style>
 </head>
+  <script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js");
+  }
+  </script>
 <body>
   <div class="card">
     <h1>App de Treino</h1>
