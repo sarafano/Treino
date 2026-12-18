@@ -7,70 +7,305 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#111318" />
   <style>
+    :root {
+      --bg: #111318;
+      --card: #1b1f27;
+      --input: #11141a;
+      --border: #2c3340;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #22c55e;
+      --accent-text: #09130c;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
       margin: 0;
-      padding: 20px;
-      background: #111318;
-      color: #f3f4f6;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .app {
+      max-width: 560px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
     }
     .card {
-      max-width: 520px;
-      margin: 0 auto;
-      background: #1b1f27;
-      border-radius: 12px;
-      padding: 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
     }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    .sub { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    form {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 68px; resize: vertical; }
     button {
-      padding: 10px 14px;
+      padding: 11px 14px;
       border: 0;
-      border-radius: 8px;
-      background: #22c55e;
-      color: #09130c;
+      border-radius: 10px;
       font-weight: 700;
+      font-size: 0.95rem;
       cursor: pointer;
     }
-    ul { padding-left: 18px; }
-    li { margin: 8px 0; }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+    .btn-del {
+      background: transparent;
+      color: var(--danger);
+      padding: 4px 8px;
+      font-size: 0.82rem;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .toolbar select {
+      width: auto;
+      min-width: 150px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+    }
+    .list {
+      display: grid;
+      gap: 10px;
+    }
+    .item {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 6px;
+    }
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .meta { font-size: 0.82rem; color: var(--muted); }
+    .notes { margin: 0; font-size: 0.9rem; white-space: pre-wrap; }
+    .empty { color: var(--muted); font-size: 0.9rem; margin: 4px 0; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>App de Treino</h1>
-    <p>Registo rápido de sessões.</p>
-    <button id="addBtn">+ Adicionar treino</button>
-    <ul id="lista"></ul>
-  </div>
+  <main class="app">
+    <section class="card">
+      <h1>App de Treino</h1>
+      <p class="sub">Registo rápido de sessões (guardado neste dispositivo).</p>
+
+      <form id="formTreino">
+        <div class="row">
+          <label>
+            Data
+            <input type="date" id="data" required />
+          </label>
+          <label>
+            Foco / Tipo
+            <select id="foco">
+              <option value="Cardio (Bike/Elítica)">Cardio (Bike/Elítica)</option>
+              <option value="Braços, peito e costas">Braços, peito e costas</option>
+              <option value="Pernas / Abdómen">Pernas / Abdómen</option>
+              <option value="Mobilidade / Recuperação">Mobilidade / Recuperação</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <label>
+            Duração / Séries
+            <input type="text" id="duracao" placeholder="Ex.: 2x10 min ou 3x12" />
+          </label>
+          <label>
+            Carga (kg)
+            <input type="text" id="carga" placeholder="Ex.: 2kg / banda" />
+          </label>
+        </div>
+
+        <label>
+          Notas (exercícios, sensações, joelho)
+          <textarea id="notas" placeholder="Ex.: sem dor no joelho, aumento de ritmo..."></textarea>
+        </label>
+
+        <button type="submit" class="btn-primary">+ Guardar sessão</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <select id="filtroFoco" aria-label="Filtrar por foco">
+          <option value="ALL">Todos os treinos</option>
+          <option value="Cardio (Bike/Elítica)">Cardio (Bike/Elítica)</option>
+          <option value="Braços, peito e costas">Braços, peito e costas</option>
+          <option value="Pernas / Abdómen">Pernas / Abdómen</option>
+          <option value="Mobilidade / Recuperação">Mobilidade / Recuperação</option>
+          <option value="Outro">Outro</option>
+        </select>
+        <button type="button" id="exportBtn" class="btn-ghost">Exportar JSON</button>
+      </div>
+      <div id="lista" class="list"></div>
+    </section>
+  </main>
 
   <script>
-    const chave = "treino_sessoes_v1";
-    const lista = document.getElementById("lista");
-    const btn = document.getElementById("addBtn");
+    const CHAVE = "treino_sessoes_v2";
+    const form = document.getElementById("formTreino");
+    const dataInput = document.getElementById("data");
+    const focoInput = document.getElementById("foco");
+    const duracaoInput = document.getElementById("duracao");
+    const cargaInput = document.getElementById("carga");
+    const notasInput = document.getElementById("notas");
+    const filtroInput = document.getElementById("filtroFoco");
+    const listaEl = document.getElementById("lista");
+    const exportBtn = document.getElementById("exportBtn");
 
-    function carregar() {
-      const dados = JSON.parse(localStorage.getItem(chave) || "[]");
-      lista.innerHTML = "";
-      dados.forEach((item) => {
-        const li = document.createElement("li");
-        li.textContent = item;
-        lista.appendChild(li);
+    dataInput.value = new Date().toISOString().slice(0, 10);
+
+    function lerSessoes() {
+      try {
+        return JSON.parse(localStorage.getItem(CHAVE) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function guardarSessoes(sessoes) {
+      localStorage.setItem(CHAVE, JSON.stringify(sessoes));
+    }
+
+    function render() {
+      const filtro = filtroInput.value;
+      const sessoes = lerSessoes().filter((s) => filtro === "ALL" || s.foco === filtro);
+
+      if (!sessoes.length) {
+        listaEl.innerHTML = '<p class="empty">Ainda não há sessões registadas neste filtro.</p>';
+        return;
+      }
+
+      listaEl.innerHTML = "";
+      sessoes.forEach((s) => {
+        const card = document.createElement("article");
+        card.className = "item";
+
+        const detalhes = [s.data, s.duracao && `Tempo/Séries: ${s.duracao}`, s.carga && `Carga: ${s.carga}`]
+          .filter(Boolean)
+          .join(" · ");
+
+        card.innerHTML = `
+          <div class="item-top">
+            <span class="badge">${escapeHtml(s.foco)}</span>
+            <button type="button" class="btn-del" data-id="${s.id}">Apagar</button>
+          </div>
+          <div class="meta">${escapeHtml(detalhes)}</div>
+          ${s.notas ? `<p class="notes">${escapeHtml(s.notas)}</p>` : ""}
+        `;
+
+        card.querySelector(".btn-del").addEventListener("click", () => {
+          const restantes = lerSessoes().filter((item) => item.id !== s.id);
+          guardarSessoes(restantes);
+          render();
+        });
+
+        listaEl.appendChild(card);
       });
     }
 
-    btn.addEventListener("click", () => {
-      const nome = prompt("Ex.: Bike/Elítica + Braços/Peito");
-      if (!nome) return;
-      const dados = JSON.parse(localStorage.getItem(chave) || "[]");
-      const data = new Date().toLocaleDateString("pt-PT");
-      dados.unshift(`${data} — ${nome}`);
-      localStorage.setItem(chave, JSON.stringify(dados));
-      carregar();
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nova = {
+        id: Date.now(),
+        data: dataInput.value,
+        foco: focoInput.value,
+        duracao: duracaoInput.value.trim(),
+        carga: cargaInput.value.trim(),
+        notas: notasInput.value.trim()
+      };
+      const atuais = lerSessoes();
+      atuais.unshift(nova);
+      guardarSessoes(atuais);
+
+      duracaoInput.value = "";
+      cargaInput.value = "";
+      notasInput.value = "";
+      render();
     });
 
-    carregar();
+    filtroInput.addEventListener("change", render);
+
+    exportBtn.addEventListener("click", () => {
+      const dados = JSON.stringify(lerSessoes(), null, 2);
+      const blob = new Blob([dados], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `treinos-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    render();
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js");
+      navigator.serviceWorker.register("sw.js").catch(() => {});
     }
   </script>
 </body>
