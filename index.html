@@ -75,7 +75,13 @@
       font-size: 0.95rem;
       cursor: pointer;
     }
+    .form-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
     .btn-primary {
+      flex: 1;
       background: var(--accent);
       color: var(--accent-text);
     }
@@ -84,6 +90,22 @@
       color: var(--muted);
       border: 1px solid var(--border);
       padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+    .btn-cancel {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .item-actions {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .btn-edit {
+      background: transparent;
+      color: #93c5fd;
+      padding: 4px 8px;
       font-size: 0.82rem;
     }
     .btn-del {
@@ -117,6 +139,9 @@
       padding: 12px;
       display: grid;
       gap: 6px;
+    }
+    .item.editing {
+      border-color: #93c5fd;
     }
     .item-top {
       display: flex;
@@ -187,7 +212,10 @@
           <textarea id="notas" placeholder="Ex.: sem dor no joelho, aumento de ritmo..."></textarea>
         </label>
 
-        <button type="submit" class="btn-primary">+ Guardar sessão</button>
+        <div class="form-actions">
+          <button type="submit" id="submitBtn" class="btn-primary">+ Guardar sessão</button>
+          <button type="button" id="cancelBtn" class="btn-cancel" hidden>Cancelar</button>
+        </div>
       </form>
     </section>
 
@@ -216,9 +244,13 @@
     const caloriasInput = document.getElementById("calorias");
     const bpmInput = document.getElementById("bpm");
     const notasInput = document.getElementById("notas");
+    const submitBtn = document.getElementById("submitBtn");
+    const cancelBtn = document.getElementById("cancelBtn");
     const filtroInput = document.getElementById("filtroFoco");
     const listaEl = document.getElementById("lista");
     const exportBtn = document.getElementById("exportBtn");
+
+    let editandoId = null;
 
     dataInput.value = new Date().toISOString().slice(0, 10);
 
@@ -234,6 +266,31 @@
       localStorage.setItem(CHAVE, JSON.stringify(sessoes));
     }
 
+    function sairEdicao() {
+      editandoId = null;
+      submitBtn.textContent = "+ Guardar sessão";
+      cancelBtn.hidden = true;
+      dataInput.value = new Date().toISOString().slice(0, 10);
+      caloriasInput.value = "";
+      bpmInput.value = "";
+      notasInput.value = "";
+      render();
+    }
+
+    function entrarEdicao(sessao) {
+      editandoId = sessao.id;
+      dataInput.value = sessao.data || new Date().toISOString().slice(0, 10);
+      focoInput.value = sessao.foco || "Cardio";
+      duracaoInput.value = sessao.duracao || "30 min";
+      caloriasInput.value = sessao.calorias || "";
+      bpmInput.value = sessao.bpm || "";
+      notasInput.value = sessao.notas || "";
+      submitBtn.textContent = "Guardar alterações";
+      cancelBtn.hidden = false;
+      render();
+      form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     function render() {
       const filtro = filtroInput.value;
       const sessoes = lerSessoes().filter((s) => filtro === "ALL" || s.foco === filtro);
@@ -246,7 +303,7 @@
       listaEl.innerHTML = "";
       sessoes.forEach((s) => {
         const card = document.createElement("article");
-        card.className = "item";
+        card.className = s.id === editandoId ? "item editing" : "item";
 
         const detalhes = [
           s.data,
@@ -260,16 +317,27 @@
         card.innerHTML = `
           <div class="item-top">
             <span class="badge">${escapeHtml(s.foco)}</span>
-            <button type="button" class="btn-del" data-id="${s.id}">Apagar</button>
+            <div class="item-actions">
+              <button type="button" class="btn-edit" data-id="${s.id}">Editar</button>
+              <button type="button" class="btn-del" data-id="${s.id}">Apagar</button>
+            </div>
           </div>
           <div class="meta">${escapeHtml(detalhes)}</div>
           ${s.notas ? `<p class="notes">${escapeHtml(s.notas)}</p>` : ""}
         `;
 
+        card.querySelector(".btn-edit").addEventListener("click", () => {
+          entrarEdicao(s);
+        });
+
         card.querySelector(".btn-del").addEventListener("click", () => {
           const restantes = lerSessoes().filter((item) => item.id !== s.id);
           guardarSessoes(restantes);
-          render();
+          if (editandoId === s.id) {
+            sairEdicao();
+          } else {
+            render();
+          }
         });
 
         listaEl.appendChild(card);
@@ -286,8 +354,7 @@
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const nova = {
-        id: Date.now(),
+      const payload = {
         data: dataInput.value,
         foco: focoInput.value,
         duracao: duracaoInput.value,
@@ -295,8 +362,19 @@
         bpm: bpmInput.value.trim(),
         notas: notasInput.value.trim()
       };
+
       const atuais = lerSessoes();
-      atuais.unshift(nova);
+
+      if (editandoId !== null) {
+        const atualizadas = atuais.map((item) =>
+          item.id === editandoId ? { ...item, ...payload } : item
+        );
+        guardarSessoes(atualizadas);
+        sairEdicao();
+        return;
+      }
+
+      atuais.unshift({ id: Date.now(), ...payload });
       guardarSessoes(atuais);
 
       caloriasInput.value = "";
@@ -305,6 +383,7 @@
       render();
     });
 
+    cancelBtn.addEventListener("click", sairEdicao);
     filtroInput.addEventListener("change", render);
 
     exportBtn.addEventListener("click", () => {
