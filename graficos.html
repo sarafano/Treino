@@ -14,7 +14,6 @@
       --text: #f3f4f6;
       --muted: #9ca3af;
       --accent: #22c55e;
-      --accent-text: #09130c;
     }
     * { box-sizing: border-box; }
     body {
@@ -71,34 +70,17 @@
     }
     .kpi-label { font-size: 0.78rem; color: var(--muted); }
     .kpi-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .tab {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 8px 12px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .tab.active {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
-    }
     h2 {
-      margin: 0 0 10px;
-      font-size: 1rem;
-      color: var(--text);
+      margin: 0 0 12px;
+      font-size: 0.92rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-align: center;
+      color: var(--muted);
     }
     .chart-box {
       position: relative;
-      height: 250px;
+      height: 230px;
       width: 100%;
     }
     .empty {
@@ -116,41 +98,35 @@
         <h1>Estatísticas e Gráficos</h1>
         <p class="sub">Baseado nos teus treinos guardados neste dispositivo.</p>
       </div>
-      <a href="index.html?v=3.2" class="btn-link">← Voltar ao registo</a>
+      <a href="index.html?v=4" class="btn-link">← Voltar ao registo</a>
     </div>
 
-    <section class="kpis" id="kpis">
+    <section class="kpis">
       <div class="kpi"><div class="kpi-label">Total de treinos</div><div class="kpi-val" id="kTotal">0</div></div>
       <div class="kpi"><div class="kpi-label">Calorias totais</div><div class="kpi-val" id="kKcal">0</div></div>
       <div class="kpi"><div class="kpi-label">Média geral BPM</div><div class="kpi-val" id="kBpm">—</div></div>
       <div class="kpi"><div class="kpi-label">Tempo total (h)</div><div class="kpi-val" id="kHoras">0</div></div>
     </section>
 
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab active" data-periodo="semanal">Semanal</button>
-      <button type="button" class="tab" data-periodo="mensal">Mensal</button>
-      <button type="button" class="tab" data-periodo="anual">Anual</button>
-    </div>
-
     <div id="conteudoGraficos" class="app" style="margin:0; max-width:none;">
       <section class="card">
-        <h2 id="titTreinos">Treinos por semana</h2>
-        <div class="chart-box"><canvas id="chartTreinos"></canvas></div>
+        <h2>Últimos 7 dias (treinos)</h2>
+        <div class="chart-box"><canvas id="chart7Dias"></canvas></div>
       </section>
 
       <section class="card">
-        <h2 id="titCalorias">Total de calorias (kcal)</h2>
-        <div class="chart-box"><canvas id="chartCalorias"></canvas></div>
+        <h2>Treinos por mês</h2>
+        <div class="chart-box"><canvas id="chartMesTreinos"></canvas></div>
       </section>
 
       <section class="card">
-        <h2 id="titBpm">Média BPM</h2>
-        <div class="chart-box"><canvas id="chartBpm"></canvas></div>
+        <h2>Calorias por mês (kcal)</h2>
+        <div class="chart-box"><canvas id="chartMesKcal"></canvas></div>
       </section>
 
       <section class="card">
-        <h2>Distribuição por foco</h2>
-        <div class="chart-box"><canvas id="chartFoco"></canvas></div>
+        <h2>Média BPM por mês</h2>
+        <div class="chart-box"><canvas id="chartMesBpm"></canvas></div>
       </section>
     </div>
 
@@ -161,7 +137,6 @@
 
   <script>
     const CHAVE = "treino_sessoes_v3";
-    let periodoAtual = "semanal";
     let charts = {};
 
     function lerSessoes() {
@@ -180,59 +155,19 @@
       return m ? Number(m[0]) : 0;
     }
 
-    function inicioDaSemana(dataStr) {
-      const [y, m, d] = dataStr.split("-").map(Number);
-      const dt = new Date(y, m - 1, d);
-      const day = dt.getDay();
-      const diff = (day === 0 ? -6 : 1) - day;
-      dt.setDate(dt.getDate() + diff);
-      return dt;
+    function dataLocalISO(offsetDias = 0) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + offsetDias);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const dia = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${dia}`;
     }
 
-    function chavePeriodo(dataStr, periodo) {
-      if (!dataStr) return null;
-      if (periodo === "anual") return dataStr.slice(0, 4);
-      if (periodo === "mensal") return dataStr.slice(0, 7);
-      const ini = inicioDaSemana(dataStr);
-      return ini.toISOString().slice(0, 10);
-    }
-
-    function formatarLabel(chave, periodo) {
-      if (periodo === "anual") return chave;
-      if (periodo === "mensal") {
-        const [y, m] = chave.split("-");
-        return `${m}/${y}`;
-      }
-      const [y, m, d] = chave.split("-");
-      return `Sem. ${d}/${m}`;
-    }
-
-    function agrupar(sessoes, periodo) {
-      const mapa = new Map();
-      sessoes.forEach((s) => {
-        const k = chavePeriodo(s.data, periodo);
-        if (!k) return;
-        if (!mapa.has(k)) {
-          mapa.set(k, { treinos: 0, kcal: 0, bpmSoma: 0, bpmCount: 0 });
-        }
-        const g = mapa.get(k);
-        g.treinos += 1;
-        const kc = Number(s.calorias);
-        if (!isNaN(kc) && kc > 0) g.kcal += kc;
-        const bpm = Number(s.bpm);
-        if (!isNaN(bpm) && bpm > 0) {
-          g.bpmSoma += bpm;
-          g.bpmCount += 1;
-        }
-      });
-
-      const ordenado = [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-      return {
-        labels: ordenado.map(([k]) => formatarLabel(k, periodo)),
-        treinos: ordenado.map(([, g]) => g.treinos),
-        kcal: ordenado.map(([, g]) => Math.round(g.kcal)),
-        bpm: ordenado.map(([, g]) => (g.bpmCount ? Math.round(g.bpmSoma / g.bpmCount) : null))
-      };
+    function formatarDiaCurto(iso) {
+      const [, m, d] = iso.split("-");
+      return `${d}/${m}`;
     }
 
     function destruirCharts() {
@@ -240,17 +175,19 @@
       charts = {};
     }
 
-    function baseOptions(eixoYZero = true) {
+    function barOptions(maxRotacao = 0, eixoYZero = true) {
       return {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false }
-        },
+        plugins: { legend: { display: false } },
         scales: {
           x: {
-            ticks: { color: "#9ca3af" },
-            grid: { color: "rgba(255,255,255,0.06)" }
+            ticks: {
+              color: "#9ca3af",
+              maxRotation: maxRotacao,
+              minRotation: maxRotacao
+            },
+            grid: { display: false }
           },
           y: {
             beginAtZero: eixoYZero,
@@ -289,94 +226,101 @@
       bloco.hidden = false;
       vazio.hidden = true;
 
-      const rotulo = periodoAtual === "semanal" ? "por semana" : periodoAtual === "mensal" ? "por mês" : "por ano";
-      document.getElementById("titTreinos").textContent = `Treinos ${rotulo}`;
-      document.getElementById("titCalorias").textContent = `Total de calorias (kcal) ${rotulo}`;
-      document.getElementById("titBpm").textContent = `Média BPM ${rotulo}`;
+      // Últimos 7 dias (inclui hoje)
+      const diasIso = [];
+      for (let i = -6; i <= 0; i++) diasIso.push(dataLocalISO(i));
+      const contagens7Dias = diasIso.map(
+        (iso) => sessoes.filter((s) => s.data === iso).length
+      );
 
-      const dados = agrupar(sessoes, periodoAtual);
+      // Agrupamento mensal
+      const mapaMes = new Map();
+      sessoes.forEach((s) => {
+        if (!s.data) return;
+        const mes = s.data.slice(0, 7);
+        if (!mapaMes.has(mes)) {
+          mapaMes.set(mes, { treinos: 0, kcal: 0, bpmSoma: 0, bpmCount: 0 });
+        }
+        const g = mapaMes.get(mes);
+        g.treinos += 1;
+        const kcal = Number(s.calorias);
+        if (!isNaN(kcal) && kcal > 0) g.kcal += kcal;
+        const bpm = Number(s.bpm);
+        if (!isNaN(bpm) && bpm > 0) {
+          g.bpmSoma += bpm;
+          g.bpmCount += 1;
+        }
+      });
+
+      const mesesOrdenados = [...mapaMes.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      const labelsMes = mesesOrdenados.map(([m]) => m);
+      const treinosMes = mesesOrdenados.map(([, g]) => g.treinos);
+      const kcalMes = mesesOrdenados.map(([, g]) => Math.round(g.kcal));
+      const bpmMes = mesesOrdenados.map(([, g]) =>
+        g.bpmCount ? Math.round(g.bpmSoma / g.bpmCount) : null
+      );
+
       destruirCharts();
 
-      charts.treinos = new Chart(document.getElementById("chartTreinos"), {
+      charts.d7 = new Chart(document.getElementById("chart7Dias"), {
         type: "bar",
         data: {
-          labels: dados.labels,
+          labels: diasIso.map(formatarDiaCurto),
           datasets: [{
-            data: dados.treinos,
+            data: contagens7Dias,
+            backgroundColor: "#38bdf8",
+            borderRadius: 8,
+            borderSkipped: false
+          }]
+        },
+        options: barOptions(0, true)
+      });
+
+      charts.mesTreinos = new Chart(document.getElementById("chartMesTreinos"), {
+        type: "bar",
+        data: {
+          labels: labelsMes,
+          datasets: [{
+            data: treinosMes,
             backgroundColor: "#22c55e",
-            borderRadius: 6
+            borderRadius: 8,
+            borderSkipped: false
           }]
         },
-        options: baseOptions(true)
+        options: barOptions(45, true)
       });
 
-      charts.calorias = new Chart(document.getElementById("chartCalorias"), {
+      charts.mesKcal = new Chart(document.getElementById("chartMesKcal"), {
         type: "bar",
         data: {
-          labels: dados.labels,
+          labels: labelsMes,
           datasets: [{
-            data: dados.kcal,
-            backgroundColor: "#f59e0b",
-            borderRadius: 6
+            data: kcalMes,
+            backgroundColor: "#a855f7",
+            borderRadius: 8,
+            borderSkipped: false
           }]
         },
-        options: baseOptions(true)
+        options: barOptions(45, true)
       });
 
-      charts.bpm = new Chart(document.getElementById("chartBpm"), {
+      charts.mesBpm = new Chart(document.getElementById("chartMesBpm"), {
         type: "line",
         data: {
-          labels: dados.labels,
+          labels: labelsMes,
           datasets: [{
-            data: dados.bpm,
-            borderColor: "#38bdf8",
-            backgroundColor: "rgba(56, 189, 248, 0.18)",
+            data: bpmMes,
+            borderColor: "#f59e0b",
+            backgroundColor: "rgba(245, 158, 11, 0.16)",
             tension: 0.3,
             fill: true,
             spanGaps: true,
             pointRadius: 4
           }]
         },
-        options: baseOptions(false)
-      });
-
-      const focos = new Map();
-      sessoes.forEach((s) => {
-        const f = s.foco || "Outro";
-        focos.set(f, (focos.get(f) || 0) + 1);
-      });
-
-      charts.foco = new Chart(document.getElementById("chartFoco"), {
-        type: "doughnut",
-        data: {
-          labels: [...focos.keys()],
-          datasets: [{
-            data: [...focos.values()],
-            backgroundColor: ["#22c55e", "#38bdf8", "#f59e0b", "#a78bfa", "#f472b6"],
-            borderWidth: 0
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: "bottom",
-              labels: { color: "#e5e7eb", boxWidth: 12 }
-            }
-          }
-        }
+        options: barOptions(45, false)
       });
     }
-
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        periodoAtual = btn.dataset.periodo;
-        renderGraficos();
-      });
-    });
 
     renderGraficos();
   </script>
